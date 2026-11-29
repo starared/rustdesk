@@ -9,4 +9,5 @@ jobs:
     secrets: inherit
     with:
       upload-artifact: true
-      upload-tag: "nightly"
+      # The fork reserves nightly for the three packages published by remote-build.
+      upload-tag: ${{ github.repository == 'rustdesk/rustdesk' && 'nightly' || format('all-platforms-{0}', github.sha) }}
