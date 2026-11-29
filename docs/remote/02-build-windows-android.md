@@ -1,12 +1,12 @@
 # RustDesk 客户端编译环境指南（Windows 端 + Android 端）
 
-> 核对时间：2026-10-08。依据 rustdesk/rustdesk 仓库 master 分支（提交 `25d2c6d`，2026-10-08）的 `.github/workflows/flutter-build.yml`、`.github/workflows/bridge.yml`、`vcpkg.json`、`build.py`、`flutter/build_android_deps.sh`、`flutter/ndk_arm64.sh`。版本号全部取自官方 CI，不是凭记忆写的。官方 CI 会随时升级，开始搭环境前请再看一眼 `flutter-build.yml` 顶部的 `env:` 段。
+> 本分支使用 RustDesk 1.5.3。客户端版本取自根目录的 `Cargo.toml`，Windows 与 Android 的实际编译和签名配置见 `.github/workflows/remote-build.yml`。
 
 ## 0. 官方 CI 当前使用的版本
 
 | 组件 | 版本 | 出处 |
 |---|---|---|
-| RustDesk | 1.5.0 | `Cargo.toml` / CI `VERSION` |
+| RustDesk | 1.5.3 | `Cargo.toml` 的 `package.version` |
 | Rust 工具链 | **1.75**（Windows、Android 都是） | `RUST_VERSION`、`SCITER_RUST_VERSION`；注释说明 1.78 有 ABI 变化，不要用新版 |
 | Flutter（Windows x64 / Android） | **3.24.5** stable，且要打官方补丁 | `FLUTTER_VERSION`、`ANDROID_FLUTTER_VERSION` |
 | Flutter（仅生成 bridge 代码用） | 3.22.3 | `bridge.yml` |
@@ -26,18 +26,10 @@ vcpkg 会装的依赖（来自 `vcpkg.json`）：aom、libjpeg-turbo、opus、li
 
 ## 1. 推荐路线：先用 GitHub Actions 云端编译
 
-本地搭环境最容易出问题的是版本对不齐（Rust 1.75、Flutter 3.24.5 + 补丁、自定义 Flutter 引擎、bridge 代码生成）。官方 CI 把这些全部自动化了，Fork 之后可以直接复用：
-
-1. 在 GitHub 上 Fork `rustdesk/rustdesk`。
-2. 打开 Fork 仓库的 **Actions** 页，点“I understand my workflows, go ahead and enable them”。
-3. 选 **Flutter Nightly Build** 工作流，点 **Run workflow** 手动触发（它是 `workflow_dispatch`，会调用 `flutter-build.yml` 编译所有平台）。
-4. 跑完后在 Fork 仓库的 Releases 里会出现 `nightly` 预发布版本，里面有 Windows 安装包和 Android APK。
-
-注意：
-
-- 没有配置签名密钥时，Android APK 用的是 debug 签名（CI 里 `sed` 把 release 签名换成了 debug），可以安装测试，但正式分发前要配自己的签名（见 3.6）。
-- 这个工作流会编译 macOS、iOS、Linux 等全部平台，比较慢且耗 Actions 分钟数。公共仓库的 Actions 免费；后续我可以在你的 Fork 里裁剪出一个“只编 Windows x64 + Android arm64”的工作流。
-- Nightly 工作流里有一个每天定时触发的 `schedule`，Fork 后建议去掉，避免每天白跑。
+1. 在本仓库的 **Actions** 中选择 **Build Windows x64 and Android arm64**，点击 **Run workflow**。
+2. 保留 `upload-artifact`，即可从该次运行下载 Windows x64 EXE、MSI 和 Android arm64 APK。默认只生成构建产物。
+3. 需要发布时，勾选 `publish-release` 并确认 `upload-tag`。两个平台都构建成功后才发布。`nightly` 会随构建提交更新；已存在的版本标签必须指向本次构建提交。
+4. 推送符合工作流格式的版本标签也会发布该版本。Android 沿用已配置的签名密钥；未配置时生成 debug 签名包。
 
 **本地环境仍然需要**：改界面时要频繁调试，靠 CI 太慢。下面是本地搭建步骤。
 
